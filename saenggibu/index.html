@@ -309,7 +309,7 @@ $$('#segLv button').forEach(b=>b.onclick=()=>{S.lv=b.dataset.v;$$('#segLv button
 $('#item').onchange=e=>{S.item=e.target.value;refresh()};
 $('#cnt').onchange=e=>{S.n=Math.max(1,Math.min(40,+e.target.value||1));e.target.value=S.n;stuList();if(cur==='s3')renderStu()};
 $('#tb').onchange=e=>{S.tb[key()]=Math.max(60,+e.target.value||limit());refreshMeters()};
-function refresh(){$('#tb').value=limit();$('#bulk').value='';$('#bulkMsg').textContent='';renderCtx();if(cur==='s2'){renderPrompt();renderBank()}if(cur==='s3')renderStu();if(cur==='s4')renderSum()}
+function refresh(){$('#tb').value=limit();$('#bulk').value='';$('#bulkMsg').textContent='';$('#paste').value='';$('#parseMsg').textContent='';renderCtx();if(cur==='s2'){renderPrompt();renderBank()}if(cur==='s3')renderStu();if(cur==='s4')renderSum()}
 
 /* ---------- 단계 이동 ---------- */
 let cur='s1';
