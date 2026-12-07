@@ -67,6 +67,15 @@ main{max-width:1180px;margin:0 auto;padding:22px max(4vw,14px) 80px}
 .scroll{overflow-x:auto}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);background:#0b4f4c;color:#fff;padding:10px 18px;border-radius:999px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;text-align:center}
 .toast.on{opacity:1}
+.vsubj{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.vsubj button{background:var(--soft);display:flex;gap:6px;align-items:center}
+.vsubj button[aria-pressed=true]{background:var(--deep);color:#fff}
+.vsubj i{font-style:normal;font-size:12px;background:var(--teal);color:#fff;border-radius:999px;padding:1px 8px}
+.vstep{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;margin-top:12px}
+.vbox{display:flex;gap:12px;border:2px solid var(--line);border-radius:16px;padding:14px 16px}
+.vbox>b{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--yel);color:#0b4f4c}
+.vbox strong{display:block;font-size:17px;margin-bottom:2px}
+.aibtn{background:var(--panel);border:2px solid var(--line)}
 [hidden]{display:none!important}
 @media (max-width:760px){.grid thead{display:none}.grid tr{display:grid;border-bottom:2px solid var(--line);padding:8px 0}.grid td{border:0;padding:4px 0}.grid td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute);font-weight:700}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -114,16 +123,20 @@ main{max-width:1180px;margin:0 auto;padding:22px max(4vw,14px) 80px}
 
 <section class="card" id="c2b" hidden>
   <h2><b>+</b>문장 표현 늘리기 <span class="hint" style="font-weight:600">(선택 · AI 사용)</span></h2>
-  <div class="hint">같은 수준 학생끼리 문장이 똑같지 않도록, 기본 문장의 <b>뜻은 그대로</b> 표현만 다른 문장을 AI로 받아 옵니다. 프롬프트에는 평가계획 내용만 들어가고 <b>학생 정보는 들어가지 않습니다.</b> 학교·교육청이 허용한 AI에서만 쓰세요.</div>
-  <div class="set">
-    <div><label for="vSubj">과목</label><select id="vSubj"></select></div>
-    <div><label for="vCnt">수준별 표현 개수</label><input id="vCnt" type="number" min="2" max="30"></div>
+  <div class="hint">같은 수준 학생끼리 문장이 똑같지 않도록, 기본 문장의 <b>뜻은 그대로</b> 표현만 다르게 받아 옵니다. AI에는 평가계획 내용만 가고 <b>학생 정보는 가지 않습니다.</b> 학교·교육청이 허용한 AI를 쓰세요.</div>
+  <div class="vsubj" id="vSubjs"></div>
+  <div class="vstep">
+    <div class="vbox"><b>1</b><div><strong>AI 열기</strong><span class="hint">누르면 질문이 복사되고 AI 창이 열려요. 열린 창에 <b>붙여넣기(Ctrl+V)</b> 후 보내기만 하세요.</span>
+      <div class="row" id="vOpen"></div></div></div>
+    <div class="vbox"><b>2</b><div><strong>답 가져오기</strong><span class="hint">AI 답을 <b>전체 복사</b>한 뒤 아래 버튼을 누르세요. 자동으로 들어갑니다.</span>
+      <div class="row"><button class="btn" id="vFromClip">AI 답 붙여넣기</button><span class="hint" id="vMsg"></span></div>
+      <textarea id="vPaste" rows="3" style="margin-top:8px" placeholder="버튼이 안 되면 여기에 붙여넣기(Ctrl+V) 하세요. 붙여 넣는 즉시 들어갑니다."></textarea></div></div>
   </div>
-  <div class="hint" id="vCntNote" style="margin-top:4px"></div>
-  <pre id="vPrompt" style="white-space:pre-wrap;background:var(--soft);border-radius:14px;padding:14px;font:14px/1.6 Pretendard,sans-serif;max-height:280px;overflow:auto;margin:12px 0 0"></pre>
-  <div class="row"><button class="btn" id="vCopy">① 프롬프트 복사</button><span class="hint">→ 허용된 AI에 붙여 넣고, 나온 결과를 통째로 복사해 아래에 붙여 넣으세요.</span></div>
-  <textarea id="vPaste" rows="6" style="margin-top:10px" placeholder="### 4국03-03 / 잘함&#10;- 문장&#10;- 문장"></textarea>
-  <div class="row"><button class="btn2" id="vApply">② 결과 넣기</button><span class="hint" id="vMsg"></span></div>
+  <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">설정 · 질문 내용 보기</summary>
+    <div class="set"><div><label for="vCnt">수준별 표현 개수</label><input id="vCnt" type="number" min="2" max="30"></div></div>
+    <div class="hint" id="vCntNote" style="margin-top:4px"></div>
+    <pre id="vPrompt" style="white-space:pre-wrap;background:var(--soft);border-radius:14px;padding:14px;font:14px/1.6 Pretendard,sans-serif;max-height:260px;overflow:auto;margin:10px 0 0"></pre>
+  </details>
 </section>
 
 <section class="card" id="c3" hidden>
@@ -416,18 +429,24 @@ function fin(){if(!S.cur)return;const L=stuOf(S.cur);const made=L.filter(s=>s.te
  $('#fin').innerHTML=`<span>${esc(S.cur)}</span><span>문장 ${made}/${L.length}명</span><span>대조 확인 ${ok}명</span>`+(nomemo?`<span style="background:var(--ambersoft);color:var(--amber)">메모·수정 없음 ${nomemo}명</span>`:'')}
 
 
-/* ---------- 표현 늘리기 (AI 프롬프트) ---------- */
+/* ---------- 표현 늘리기 (AI) ---------- */
 const codeKey=c=>String(c).replace(/[\[\]\s]/g,'');
+let vCur=null;
+const AIS=[['ChatGPT','https://chatgpt.com/',null],['Claude','https://claude.ai/new',null],['Gemini','https://gemini.google.com/app',null],['기타 AI (복사만)',null,null]];
 function defCnt(sj){const e=S.evals.find(x=>x.subj===sj);const lv=e?e.levels.length:3;return Math.min(30,Math.max(2,Math.ceil(S.n*2/lv)))}
+const varCount=sj=>S.evals.filter(e=>e.subj===sj).reduce((a,e)=>a+Object.values(e.var||{}).reduce((x,v)=>x+v.length,0),0);
 function renderVar(){
- const cur=$('#vSubj').value;
- $('#vSubj').innerHTML=S.subjects.map(sj=>`<option${sj===cur?' selected':''}>${esc(sj)}</option>`).join('');
- if(!$('#vCnt').value)$('#vCnt').value=defCnt($('#vSubj').value);
+ if(!vCur||!S.subjects.includes(vCur))vCur=S.subjects[0];
+ $('#vSubjs').innerHTML=S.subjects.map(sj=>{const c=varCount(sj);return `<button data-v="${esc(sj)}" aria-pressed="${sj===vCur}">${esc(sj)}${c?`<i>✓ ${c}</i>`:''}</button>`}).join('');
+ $$('#vSubjs button').forEach(b=>b.onclick=()=>{vCur=b.dataset.v;$('#vCnt').value=defCnt(vCur);renderVar()});
+ if(!$('#vCnt').value)$('#vCnt').value=defCnt(vCur);
+ $('#vOpen').innerHTML=AIS.map((a,i)=>`<button class="aibtn" data-ai="${i}">${esc(a[0])}${a[1]?' 열기':''}</button>`).join('');
+ $$('#vOpen button').forEach(b=>b.onclick=()=>openAI(+b.dataset.ai));
  vPrompt();
 }
 function vPrompt(){
- const sj=$('#vSubj').value,n=+$('#vCnt').value||5,es=S.evals.filter(e=>e.subj===sj&&e.on),lvName=$('#lv').value==='초'?'초등학교':$('#lv').value==='중'?'중학교':'고등학교';
- $('#vCntNote').textContent=`학생 ${S.n}명 기준 평가 1개당 약 ${n*(es[0]?es[0].levels.length:3)}문장 (학생 수 × 2 정도). 너무 길면 개수를 줄이세요.`;
+ const sj=vCur,n=+$('#vCnt').value||5,es=S.evals.filter(e=>e.subj===sj&&e.on),lvName=$('#lv').value==='초'?'초등학교':$('#lv').value==='중'?'중학교':'고등학교';
+ $('#vCntNote').textContent=`학생 ${S.n}명 기준 평가 1개당 약 ${n*(es[0]?es[0].levels.length:3)}문장 (학생 수 × 2 정도). AI 답이 중간에 끊기면 개수를 줄이세요.`;
  $('#vPrompt').textContent=
 `너는 ${lvName} 교사의 학교생활기록부 '교과학습발달상황' 문장의 표현을 다양하게 바꾸는 보조자야.
 아래는 학교 평가계획의 평가기준을 바탕으로 한 [기본 문장]이며, 학생 개인정보는 포함되어 있지 않아.
@@ -440,7 +459,7 @@ function vPrompt(){
 3. '~함', '~음', '~임'처럼 명사형으로 끝내고, 주어와 학생 이름은 쓰지 마.
 4. 과장 표현과 영어는 쓰지 마.
 5. 길이는 기본 문장과 비슷하게 해.
-6. 아래 출력 형식만 출력해.
+6. 설명 없이 아래 출력 형식만 출력해.
 
 출력 형식
 ### 성취기준코드 / 수준
@@ -449,24 +468,32 @@ function vPrompt(){
 [기본 문장]
 ${es.map(e=>e.levels.map(l=>`### ${codeKey(e.code)} / ${showLv(l)}\n${e.text[l]}`).join('\n')).join('\n')}`;
 }
-$('#vSubj').onchange=()=>{$('#vCnt').value=defCnt($('#vSubj').value);vPrompt()};
 $('#vCnt').oninput=vPrompt;
-$('#vCopy').onclick=()=>copy($('#vPrompt').textContent,'프롬프트를 복사했어요. 허용된 AI에 붙여 넣으세요.');
-$('#vApply').onclick=()=>{
+async function openAI(i){
+ const p=$('#vPrompt').textContent,[name,url,q]=AIS[i];
+ let win=null;
+ if(url){const full=q&&encodeURIComponent(p).length<7000?url+q+encodeURIComponent(p):url;win=window.open(full,'_blank')}
+ try{await navigator.clipboard.writeText(p)}catch(e){const ta=document.createElement('textarea');ta.value=p;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(_){}ta.remove()}
+ toast(url?`질문을 복사했어요. ${name} 창에 붙여넣기(Ctrl+V) 후 보내세요.`:'질문을 복사했어요. 쓰시는 AI에 붙여 넣으세요.');
+ $('#vMsg').textContent=`${vCur}: AI 답이 나오면 전체 복사 → ‘AI 답 붙여넣기’`;
+}
+function applyVar(text){
  let cur=null,cnt=0,miss=0;const got=new Map();
- $('#vPaste').value.split('\n').forEach(line=>{
-  const h=line.match(/^\s*#{1,6}\s*\[?\s*([^\]\/|]+?)\s*\]?\s*[\/|]\s*(.+?)\s*$/);
+ String(text).split('\n').forEach(line=>{
+  const h=line.replace(/\*\*/g,'').match(/^\s*#{1,6}\s*\[?\s*([^\]\/|]+?)\s*\]?\s*[\/|]\s*(.+?)\s*$/);
   if(h){const e=S.evals.find(x=>codeKey(x.code)===codeKey(h[1]));const l=e&&e.levels.find(v=>showLv(v).replace(/\s/g,'')===h[2].replace(/\s/g,'')||v===normLv(h[2]));cur=e&&l?[e,l]:null;if(!cur)miss++;return}
-  const t=line.replace(/^\s*([-*•]|\d+[.)])\s*/,'').trim();
-  if(cur&&t&&/^\s*([-*•]|\d+[.)])/.test(line)){const k=cur[0].code+'|'+cur[1];if(!got.has(k))got.set(k,[cur[0],cur[1],[]]);got.get(k)[2].push(toNoun(t));cnt++}
+  if(cur&&/^\s*([-*•]|\d+[.)])\s+/.test(line)){const t=line.replace(/^\s*([-*•]|\d+[.)])\s*/,'').replace(/\*\*/g,'').trim();if(!t)return;const k=cur[0].code+'|'+cur[1];if(!got.has(k))got.set(k,[cur[0],cur[1],[]]);got.get(k)[2].push(toNoun(t));cnt++}
  });
- if(!cnt){$('#vMsg').textContent='‘### 코드 / 수준’ 머리말을 찾지 못했어요. AI 결과를 그대로 붙여 넣었는지 확인하세요.';return}
- got.forEach(([e,l,arr])=>{e.var[l]=[...new Set(arr.filter(x=>x!==e.text[l]))]});
- S.subjects.forEach(sj=>stuOf(sj).forEach(s=>{s.pick={}}));
- S.subjects.forEach(sj=>regen(sj));renderEvals();
- $('#vMsg').textContent=`${cnt}문장을 넣었어요${miss?` (못 찾은 머리말 ${miss}개)`:''}. 뜻이 달라진 문장이 없는지 2단계에서 확인하세요.`;
-};
-
+ if(!cnt){$('#vMsg').textContent='AI 답 형식을 찾지 못했어요. AI 답 전체를 복사했는지 확인하세요.';return false}
+ const subs=new Set();got.forEach(([e,l,arr])=>{e.var[l]=[...new Set(arr.filter(x=>x!==e.text[l]))];subs.add(e.subj)});
+ subs.forEach(sj=>{stuOf(sj).forEach(s=>{s.pick={}});regen(sj)});renderEvals();
+ const next=S.subjects.find(sj=>!varCount(sj));
+ $('#vMsg').textContent=`✓ ${[...subs].join(', ')} ${cnt}문장 넣음${miss?` (못 읽은 머리말 ${miss}개)`:''}.`+(next?` 다음 과목: ${next}`:' 모든 과목 완료!');
+ if(next){vCur=next;$('#vCnt').value=defCnt(next);renderVar()}
+ $('#vPaste').value='';return true;
+}
+$('#vFromClip').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(!t.trim())return toast('클립보드가 비어 있어요.');applyVar(t)}catch(e){$('#vPaste').focus();toast('브라우저가 막았어요. 아래 칸에 Ctrl+V 해 주세요.')}};
+$('#vPaste').addEventListener('paste',e=>{const t=e.clipboardData.getData('text');if(t){e.preventDefault();applyVar(t)}});
 /* ---------- 붙여넣기 ---------- */
 const lvFrom=(x,e)=>{const v=sym(x)||normLv(x);if(v&&e.levels.includes(v))return v;const n=e.levels.length;const map={'3':0,'2':1,'1':2};if(n===3&&map[x]!==undefined)return e.levels[map[x]];if(v==='잘함'&&e.levels.includes('상'))return'상';if(v==='보통'&&e.levels.includes('중'))return'중';if(v==='노력요함'&&e.levels.includes('하'))return'하';return null};
 $('#bulkApply').onclick=()=>{const es=evsOf(S.cur),L=stuOf(S.cur);let c=0;
@@ -482,7 +509,7 @@ $('#cpAll').onclick=()=>{const rows=[];S.subjects.forEach(sj=>stuOf(sj).filter(s
 const TB={초:600,중:1500,고:1500};
 function tbNote(){$('#tbNote').textContent=$('#lv').value==='초'?'초등은 기재요령상 별도 글자 수 제한이 없어요. 학교 협의 분량을 넣으세요. (한글 1자 = 3바이트)':'중·고 과목별 세부능력 및 특기사항은 500자(1,500바이트). 고교 공통과목 1·2는 합산 500자.'}
 $('#lv').onchange=()=>{$('#tb').value=TB[$('#lv').value];tbNote();if(S.cur)renderGrid()};
-$('#cnt').onchange=()=>{S.n=Math.max(1,Math.min(40,+$('#cnt').value||1));$('#cnt').value=S.n;if(S.subjects.length){$('#vCnt').value=defCnt($('#vSubj').value);vPrompt()}if(S.cur){S.subjects.forEach(sj=>stuOf(sj));renderGrid()}};
+$('#cnt').onchange=()=>{S.n=Math.max(1,Math.min(40,+$('#cnt').value||1));$('#cnt').value=S.n;if(S.subjects.length){$('#vCnt').value=defCnt(vCur);vPrompt()}if(S.cur){S.subjects.forEach(sj=>stuOf(sj));renderGrid()}};
 $('#tb').onchange=()=>{if(S.cur)renderGrid()};
 tbNote();
 
