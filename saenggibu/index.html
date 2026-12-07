@@ -112,6 +112,20 @@ main{max-width:1180px;margin:0 auto;padding:22px max(4vw,14px) 80px}
   <div id="evList"></div>
 </section>
 
+<section class="card" id="c2b" hidden>
+  <h2><b>+</b>문장 표현 늘리기 <span class="hint" style="font-weight:600">(선택 · AI 사용)</span></h2>
+  <div class="hint">같은 수준 학생끼리 문장이 똑같지 않도록, 기본 문장의 <b>뜻은 그대로</b> 표현만 다른 문장을 AI로 받아 옵니다. 프롬프트에는 평가계획 내용만 들어가고 <b>학생 정보는 들어가지 않습니다.</b> 학교·교육청이 허용한 AI에서만 쓰세요.</div>
+  <div class="set">
+    <div><label for="vSubj">과목</label><select id="vSubj"></select></div>
+    <div><label for="vCnt">수준별 표현 개수</label><input id="vCnt" type="number" min="2" max="30"></div>
+  </div>
+  <div class="hint" id="vCntNote" style="margin-top:4px"></div>
+  <pre id="vPrompt" style="white-space:pre-wrap;background:var(--soft);border-radius:14px;padding:14px;font:14px/1.6 Pretendard,sans-serif;max-height:280px;overflow:auto;margin:12px 0 0"></pre>
+  <div class="row"><button class="btn" id="vCopy">① 프롬프트 복사</button><span class="hint">→ 허용된 AI에 붙여 넣고, 나온 결과를 통째로 복사해 아래에 붙여 넣으세요.</span></div>
+  <textarea id="vPaste" rows="6" style="margin-top:10px" placeholder="### 4국03-03 / 잘함&#10;- 문장&#10;- 문장"></textarea>
+  <div class="row"><button class="btn2" id="vApply">② 결과 넣기</button><span class="hint" id="vMsg"></span></div>
+</section>
+
 <section class="card" id="c3" hidden>
   <h2><b>3</b>학생별 성취수준 · 메모 → 결과</h2>
   <div class="hint">과목을 고르고 학생별 성취수준을 선택하세요. 메모에 그 학생만의 모습을 적으면 결과 문장에 더해집니다.</div>
@@ -320,7 +334,7 @@ function finish(evals){
   if(keys.length===0)set=$('#lv').value==='초'?LV_SETS[0]:LV_SETS[3];
   e.levels=set;e.text={};e.auto={};
   set.forEach((l,i)=>{if(e.lv[l]&&e.lv[l].trim().length>3){e.text[l]=toNoun(e.lv[l])}else{e.text[l]=autoText(e.std,i,set.length);e.auto[l]=true}});
-  e.on=true;
+  e.on=true;e.var={};
  });
  S.evals=evals;S.subjects=[...new Set(evals.map(e=>e.subj))];S.cur=S.subjects[0]||null;
 }
@@ -332,13 +346,13 @@ function autoText(std,i,n){
 
 /* ---------- 화면 2 ---------- */
 function renderEvals(){
- $('#c2').hidden=false;
+ $('#c2').hidden=false;$('#c2b').hidden=false;renderVar();
  const n=S.evals.length,a=S.evals.filter(e=>Object.keys(e.auto).length).length;
  $('#sumBox').innerHTML=`<span>과목 ${S.subjects.length}개</span><span>평가 ${n}개</span>`+(a?`<span style="background:var(--ambersoft);color:var(--amber)">평가기준 없음 ${a}개 — 확인 필요</span>`:'');
  $('#evList').innerHTML=S.subjects.map(sj=>{
   const es=S.evals.filter(e=>e.subj===sj);
   return `<details class="subj"${es.some(e=>Object.keys(e.auto).length)?' open':''}><summary><span>${esc(sj)}</span><span class="hint">평가 ${es.length}개 · 눌러서 확인</span></summary>`+es.map(e=>{const k=S.evals.indexOf(e);return `<div class="ev"><h4><label class="chk" style="display:inline-flex"><input type="checkbox" data-on="${k}"${e.on?' checked':''}> ${esc(e.code)}</label><small>${esc(e.std)}</small></h4>`+
-   e.levels.map(l=>`<div class="lvrow"><span>${esc(showLv(l))}${e.auto[l]?'<i class="auto">자동 작성</i>':''}</span><textarea rows="2" data-k="${k}" data-l="${esc(l)}">${esc(e.text[l])}</textarea></div>`).join('')+'</div>'}).join('')+'</details>';
+   e.levels.map(l=>`<div class="lvrow"><span>${esc(showLv(l))}${e.auto[l]?'<i class="auto">자동 작성</i>':''}</span><div><textarea rows="2" data-k="${k}" data-l="${esc(l)}">${esc(e.text[l])}</textarea>${(e.var[l]||[]).length?`<div class="hint">+ 다른 표현 ${e.var[l].length}개</div>`:''}</div></div>`).join('')+'</div>'}).join('')+'</details>';
  }).join('');
  $$('#evList textarea').forEach(t=>t.oninput=()=>{const e=S.evals[+t.dataset.k];e.text[t.dataset.l]=t.value;delete e.auto[t.dataset.l];regen(e.subj)});
  $$('#evList [data-on]').forEach(c=>c.onchange=()=>{const e=S.evals[+c.dataset.on];e.on=c.checked;renderGrid()});
@@ -347,12 +361,21 @@ function renderEvals(){
 /* ---------- 화면 3: 학생 표 ---------- */
 function stuOf(sj){const L=S.stu[sj]||(S.stu[sj]=[]);for(let i=L.length;i<S.n;i++)L.push({no:i+1,lv:{},memo:'',text:'',edited:false,ok:false});L.length=S.n;return L}
 const evsOf=sj=>S.evals.filter(e=>e.subj===sj&&e.on);
+function pool(e,l){return [e.text[l],...(e.var[l]||[])].filter(Boolean)}
+function pick(sj,s,e,l){
+ const P=pool(e,l),key=e.code+'|'+l;s.pick=s.pick||{};
+ if(s.pick[key]!==undefined&&s.pick[key]<P.length)return P[s.pick[key]];
+ const used=new Array(P.length).fill(0);stuOf(sj).forEach(o=>{if(o!==s&&o.pick&&o.pick[key]!==undefined&&o.pick[key]<P.length)used[o.pick[key]]++});
+ const min=Math.min(...used),cand=used.map((u,i)=>u===min?i:-1).filter(i=>i>=0);
+ s.pick[key]=cand[Math.floor(Math.random()*cand.length)];return P[s.pick[key]];
+}
 function build(sj,s){
- const parts=evsOf(sj).map(e=>s.lv[e.code]?e.text[s.lv[e.code]]:'').filter(Boolean);
+ const parts=evsOf(sj).map(e=>s.lv[e.code]?pick(sj,s,e,s.lv[e.code]):'').filter(Boolean);
  if(!parts.length)return'';
  const memo=memoToText(s.memo);
  return [...parts,memo].filter(Boolean).join(' ');
 }
+function reroll(sj,s){const es=evsOf(sj);es.forEach(e=>{const l=s.lv[e.code];if(!l)return;const P=pool(e,l),key=e.code+'|'+l;if(P.length<2)return;let i;do{i=Math.floor(Math.random()*P.length)}while(i===s.pick[key]);s.pick[key]=i})}
 function regen(sj,force){stuOf(sj).forEach(s=>{if(!s.edited||force){s.text=build(sj,s);if(force)s.edited=false;s.ok=false}});if(sj===S.cur)renderGrid()}
 function renderTabs(){$('#subjTabs').innerHTML=S.subjects.map(sj=>`<button data-sj="${esc(sj)}" aria-pressed="${sj===S.cur}">${esc(sj)}</button>`).join('');$$('#subjTabs button').forEach(b=>b.onclick=()=>{S.cur=b.dataset.sj;renderTabs();renderGrid()})}
 function renderGrid(){
@@ -361,7 +384,7 @@ function renderGrid(){
  $('#gHead').innerHTML=`<tr><th>번호</th>${es.map((e,i)=>`<th>평가 ${i+1}<small>${esc(e.code)}</small></th>`).join('')}<th style="min-width:200px">메모 <small>그 학생만의 모습 (선택)</small></th><th style="min-width:340px">결과 <small>직접 고쳐 쓸 수 있음</small></th><th>확인</th></tr>`;
  $('#gBody').innerHTML=L.map((s,k)=>`<tr data-k="${k}" class="${s.ok?'ok':''}"><td class="no">${s.no}</td>${es.map((e,i)=>`<td data-l="평가 ${i+1} ${esc(e.code)}"><select data-ev="${esc(e.code)}"><option value="">-</option>${e.levels.map(l=>`<option value="${esc(l)}"${s.lv[e.code]===l?' selected':''}>${esc(showLv(l))}</option>`).join('')}</select></td>`).join('')}
   <td data-l="메모"><textarea rows="3" data-f="memo" placeholder="예: 분수 막대로 친구에게 원리를 설명함">${esc(s.memo)}</textarea></td>
-  <td data-l="결과"><textarea class="out" rows="4" data-f="text">${esc(s.text)}</textarea><div class="meta"><span class="by"></span><button class="btn3" data-f="re" style="min-height:30px;padding:0 10px;font-size:13px">다시 만들기</button></div><ul class="issues"></ul></td>
+  <td data-l="결과"><textarea class="out" rows="4" data-f="text">${esc(s.text)}</textarea><div class="meta"><span class="by"></span><span><button class="btn3" data-f="alt" style="min-height:30px;padding:0 10px;font-size:13px">다른 표현</button> <button class="btn3" data-f="re" style="min-height:30px;padding:0 10px;font-size:13px">다시 만들기</button></span></div><ul class="issues"></ul></td>
   <td data-l="확인"><label class="chk"><input type="checkbox" data-f="ok"${s.ok?' checked':''}>대조함</label></td></tr>`).join('');
  $$('#gBody tr').forEach(tr=>{
   const s=L[+tr.dataset.k],q=x=>tr.querySelector(x);
@@ -369,6 +392,7 @@ function renderGrid(){
   q('[data-f=memo]').oninput=e=>{s.memo=e.target.value;if(!s.edited)s.text=build(sj,s);sync(tr,s,true)};
   q('[data-f=text]').oninput=e=>{s.text=e.target.value;s.edited=true;s.ok=false;q('[data-f=ok]').checked=false;tr.classList.remove('ok');meter(tr,s);fin()};
   q('[data-f=re]').onclick=()=>{s.text=build(sj,s);s.edited=false;sync(tr,s)};
+  q('[data-f=alt]').onclick=()=>{reroll(sj,s);s.text=build(sj,s);s.edited=false;sync(tr,s)};
   q('[data-f=ok]').onchange=e=>{s.ok=e.target.checked;tr.classList.toggle('ok',s.ok);fin()};
   meter(tr,s);
  });
@@ -391,6 +415,58 @@ function meter(tr,s){grow(tr.querySelector('[data-f=text]'));const L=+$('#tb').v
 function fin(){if(!S.cur)return;const L=stuOf(S.cur);const made=L.filter(s=>s.text).length,ok=L.filter(s=>s.ok).length,nomemo=L.filter(s=>s.text&&!s.memo.trim()&&!s.edited).length;
  $('#fin').innerHTML=`<span>${esc(S.cur)}</span><span>문장 ${made}/${L.length}명</span><span>대조 확인 ${ok}명</span>`+(nomemo?`<span style="background:var(--ambersoft);color:var(--amber)">메모·수정 없음 ${nomemo}명</span>`:'')}
 
+
+/* ---------- 표현 늘리기 (AI 프롬프트) ---------- */
+const codeKey=c=>String(c).replace(/[\[\]\s]/g,'');
+function defCnt(sj){const e=S.evals.find(x=>x.subj===sj);const lv=e?e.levels.length:3;return Math.min(30,Math.max(2,Math.ceil(S.n*2/lv)))}
+function renderVar(){
+ const cur=$('#vSubj').value;
+ $('#vSubj').innerHTML=S.subjects.map(sj=>`<option${sj===cur?' selected':''}>${esc(sj)}</option>`).join('');
+ if(!$('#vCnt').value)$('#vCnt').value=defCnt($('#vSubj').value);
+ vPrompt();
+}
+function vPrompt(){
+ const sj=$('#vSubj').value,n=+$('#vCnt').value||5,es=S.evals.filter(e=>e.subj===sj&&e.on),lvName=$('#lv').value==='초'?'초등학교':$('#lv').value==='중'?'중학교':'고등학교';
+ $('#vCntNote').textContent=`학생 ${S.n}명 기준 평가 1개당 약 ${n*(es[0]?es[0].levels.length:3)}문장 (학생 수 × 2 정도). 너무 길면 개수를 줄이세요.`;
+ $('#vPrompt').textContent=
+`너는 ${lvName} 교사의 학교생활기록부 '교과학습발달상황' 문장의 표현을 다양하게 바꾸는 보조자야.
+아래는 학교 평가계획의 평가기준을 바탕으로 한 [기본 문장]이며, 학생 개인정보는 포함되어 있지 않아.
+
+[기본 문장]마다 뜻은 그대로 두고 표현만 다른 문장을 ${n}개씩 써 줘.
+
+조건
+1. 기본 문장에 없는 활동, 결과, 태도, 사례를 새로 넣지 마.
+2. 성취 정도(${(es[0]?es[0].levels:['잘함','보통','노력요함']).map(showLv).join(', ')})가 높아지거나 낮아지지 않게 해.
+3. '~함', '~음', '~임'처럼 명사형으로 끝내고, 주어와 학생 이름은 쓰지 마.
+4. 과장 표현과 영어는 쓰지 마.
+5. 길이는 기본 문장과 비슷하게 해.
+6. 아래 출력 형식만 출력해.
+
+출력 형식
+### 성취기준코드 / 수준
+- 문장
+
+[기본 문장]
+${es.map(e=>e.levels.map(l=>`### ${codeKey(e.code)} / ${showLv(l)}\n${e.text[l]}`).join('\n')).join('\n')}`;
+}
+$('#vSubj').onchange=()=>{$('#vCnt').value=defCnt($('#vSubj').value);vPrompt()};
+$('#vCnt').oninput=vPrompt;
+$('#vCopy').onclick=()=>copy($('#vPrompt').textContent,'프롬프트를 복사했어요. 허용된 AI에 붙여 넣으세요.');
+$('#vApply').onclick=()=>{
+ let cur=null,cnt=0,miss=0;const got=new Map();
+ $('#vPaste').value.split('\n').forEach(line=>{
+  const h=line.match(/^\s*#{1,6}\s*\[?\s*([^\]\/|]+?)\s*\]?\s*[\/|]\s*(.+?)\s*$/);
+  if(h){const e=S.evals.find(x=>codeKey(x.code)===codeKey(h[1]));const l=e&&e.levels.find(v=>showLv(v).replace(/\s/g,'')===h[2].replace(/\s/g,'')||v===normLv(h[2]));cur=e&&l?[e,l]:null;if(!cur)miss++;return}
+  const t=line.replace(/^\s*([-*•]|\d+[.)])\s*/,'').trim();
+  if(cur&&t&&/^\s*([-*•]|\d+[.)])/.test(line)){const k=cur[0].code+'|'+cur[1];if(!got.has(k))got.set(k,[cur[0],cur[1],[]]);got.get(k)[2].push(toNoun(t));cnt++}
+ });
+ if(!cnt){$('#vMsg').textContent='‘### 코드 / 수준’ 머리말을 찾지 못했어요. AI 결과를 그대로 붙여 넣었는지 확인하세요.';return}
+ got.forEach(([e,l,arr])=>{e.var[l]=[...new Set(arr.filter(x=>x!==e.text[l]))]});
+ S.subjects.forEach(sj=>stuOf(sj).forEach(s=>{s.pick={}}));
+ S.subjects.forEach(sj=>regen(sj));renderEvals();
+ $('#vMsg').textContent=`${cnt}문장을 넣었어요${miss?` (못 찾은 머리말 ${miss}개)`:''}. 뜻이 달라진 문장이 없는지 2단계에서 확인하세요.`;
+};
+
 /* ---------- 붙여넣기 ---------- */
 const lvFrom=(x,e)=>{const v=sym(x)||normLv(x);if(v&&e.levels.includes(v))return v;const n=e.levels.length;const map={'3':0,'2':1,'1':2};if(n===3&&map[x]!==undefined)return e.levels[map[x]];if(v==='잘함'&&e.levels.includes('상'))return'상';if(v==='보통'&&e.levels.includes('중'))return'중';if(v==='노력요함'&&e.levels.includes('하'))return'하';return null};
 $('#bulkApply').onclick=()=>{const es=evsOf(S.cur),L=stuOf(S.cur);let c=0;
@@ -406,7 +482,7 @@ $('#cpAll').onclick=()=>{const rows=[];S.subjects.forEach(sj=>stuOf(sj).filter(s
 const TB={초:600,중:1500,고:1500};
 function tbNote(){$('#tbNote').textContent=$('#lv').value==='초'?'초등은 기재요령상 별도 글자 수 제한이 없어요. 학교 협의 분량을 넣으세요. (한글 1자 = 3바이트)':'중·고 과목별 세부능력 및 특기사항은 500자(1,500바이트). 고교 공통과목 1·2는 합산 500자.'}
 $('#lv').onchange=()=>{$('#tb').value=TB[$('#lv').value];tbNote();if(S.cur)renderGrid()};
-$('#cnt').onchange=()=>{S.n=Math.max(1,Math.min(40,+$('#cnt').value||1));$('#cnt').value=S.n;if(S.cur){S.subjects.forEach(sj=>stuOf(sj));renderGrid()}};
+$('#cnt').onchange=()=>{S.n=Math.max(1,Math.min(40,+$('#cnt').value||1));$('#cnt').value=S.n;if(S.subjects.length){$('#vCnt').value=defCnt($('#vSubj').value);vPrompt()}if(S.cur){S.subjects.forEach(sj=>stuOf(sj));renderGrid()}};
 $('#tb').onchange=()=>{if(S.cur)renderGrid()};
 tbNote();
 
